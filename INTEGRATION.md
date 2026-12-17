@@ -42,22 +42,33 @@ SLiQ and the lender already run all of this. The SDK puts it inside digikarz.com
 
 ## 2. How each process works, step by step
 
+### OTP (step 1 of every Apply form): done on OUR page, checked by SLiQ
+1. The customer types their mobile on step 1 ("Verify your mobile") and clicks **Send OTP**.
+2. The browser calls **`/api/otp-send`**. Our server calls SLiQ's token API **without** `verificationTime`, so **SLiQ sends the SMS** and returns `otp_ref`. Limits: 3 per mobile and 10 per network every 15 minutes.
+3. The customer types the 6-digit OTP on our page and clicks **Continue**.
+4. The browser calls **`/api/otp-verify`**. Our server calls SLiQ's **login API** (`POST /lamf/customer/login` with `phone_number`, `otp_ref`, `otp`, `source`) and gets back:
+   - SLiQ's **customer token** (valid 30 minutes; the same kind of token the SDK takes)
+   - `req_id` (mutual funds) and `shares_req_id` (shares)
+5. Our server returns that token plus a signed **"mobile verified" proof** (valid 3 hours).
+   - Wrong OTP: "This OTP is not correct." Expired: the Send OTP button comes back. 5 wrong tries lock that number for 15 minutes.
+6. Every lead saved after this gets `mobile_verified = true` in Neon.
+7. If the OTP can't be sent, the original message shows, and the customer can still continue unverified (as in the original site). The lead is then saved with `mobile_verified = false`.
+
+UAT: SLiQ's test OTP is **100000**. Production: a real SMS from SLiQ.
+
 ### A. Loan against mutual funds or shares (SLiQ)
-1. The customer opens **#apply-securities** (or picks it on #apply) and chooses **Mutual funds** or **Shares**.
-2. They enter name and mobile, tick two consents (contact, and sharing with lenders), and click **Continue**.
-3. The website calls **`/api/sliq-token`**, which:
+1. The customer opens **#apply-securities**, verifies the OTP on step 1, and fills steps 2–5 (choosing **Mutual funds** or **Shares** on step 4).
+2. On step 5 **Continue**, the website calls **`/api/sliq-token`**, which:
    1. checks the input and enforces the limit (3 per mobile and 15 per network in 10 minutes)
-   2. **saves the lead in Neon** (status `journey_starting`, with UTM source)
-   3. calls SLiQ's token API **from the server** with the client ID and secret, plus `+91` mobile and `source_code`
-   4. on success, stores SLiQ's **`req_id`** on the lead and emails the team
-   5. returns `{ token, reqId }` in UAT, or `{ otpRef }` in production, to the browser
-4. The browser loads `las.js` and calls `launch()`. The journey opens full screen.
-   - Production: SLiQ texts an OTP, and the SDK asks the customer to type it.
-5. The customer goes through SLiQ's journey: PAN, fetching funds, lender, KYC, pledge, agreement.
-   - When they're sent to MF Central or a KYC page and come back (`?result=` / `?page=`), the code reloads `las.js` and the journey **resumes by itself**.
-6. When they finish or press back, SLiQ calls `closeSliqSdk`. DigiKarz shows **"Welcome back – Continue my application"**.
-7. **Still missing:** SLiQ telling us the outcome (KYC done, sanctioned, disbursed). Once they give us a webhook, `/api/sliq-webhook` will update the lead's status and power the Track page.
-8. If SLiQ is down, the lead is still saved (status `partner_error`), the team gets a **[CALL NOW]** email, and the customer sees "we'll call you".
+   2. **saves the lead in Neon** (status `journey_starting`, `mobile_verified`, UTM source)
+   3. **reuses the SLiQ token from the OTP step** if it's still valid. Otherwise it calls SLiQ's token API again, in which case SLiQ sends a new OTP and the SDK asks for it.
+   4. stores SLiQ's **`req_id`** on the lead and emails the team
+3. The browser loads `las.js` and calls `launch()` with that token. The journey opens full screen **without asking for the OTP again**.
+4. The customer goes through SLiQ's journey: PAN, fetching funds, lender, KYC, pledge, agreement.
+   - When they're sent to MF Central or a KYC page and come back (`?result=` / `?page=`), the journey **resumes by itself**.
+5. When they finish or press back, SLiQ calls `closeSliqSdk`, and the customer sees step 11 ("Track status").
+6. **Still missing:** SLiQ telling us the outcome (KYC done, sanctioned, disbursed). That needs a webhook from SLiQ, or the Dashboard and User Actions APIs called with the customer's token.
+7. If SLiQ is down, the lead is still saved (status `partner_error`), the team gets a **[CALL NOW]** email, and the customer goes to step 11.
 
 ### B. Loan against insurance, personal loan, business loan, credit card (call-back)
 1. The customer fills in the short form (name, mobile, and optionally email, PIN code, amount, business name) and ticks consent.
@@ -163,9 +174,13 @@ Manual UAT checklist (desktop and phone):
 - [ ] 4 quick submissions with one number → the 4th is blocked
 
 ### Step 6: Go live
+First run **db/schema.sql** again in the Neon SQL Editor. It is safe to run again, and adds the `mobile_verified` column and the `otp_events` table. Check `/api/health`: `otp_table` must be `true`.
+
 In Vercel **Production**:
 - `SLIQ_ENV=production`, `SLIQ_OTP_BYPASS=false`
-- the production `SLIQ_TOKEN_URL`, `SLIQ_CLIENT_ID`, `SLIQ_CLIENT_SECRET` and `SLIQ_SOURCE_CODE`
+- `SLIQ_TOKEN_URL=https://api.valuenable.in/lamf/customer/generate-sdk-token` (checked: this production server exists and has the same APIs as UAT; confirm with SLiQ)
+- the production `SLIQ_CLIENT_ID`, `SLIQ_CLIENT_SECRET` and `SLIQ_SOURCE_CODE` (the UAT ones are rejected there with "Invalid client ID")
+- `OTP_PROOF_SECRET` = any long random text (optional; if empty, one is derived from the client secret)
 - `VITE_SLIQ_SDK_URL=https://las.sliqfin.com/sdk/las.js`
 - `ALLOWED_ORIGINS` set to your live domains
 

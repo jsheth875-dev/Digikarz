@@ -6,6 +6,7 @@
 import { clientIp, cleanUtm, fail, isEmail, isMobile, isPincode, json, originAllowed, readJson, str } from './_lib/http.js';
 import { insertLead, recentCount, type Lead } from './_lib/db.js';
 import { notifyCustomer, notifyTeam } from './_lib/notify.js';
+import { otpProofValid } from './_lib/otp.js';
 
 const PRODUCTS = ['personal', 'business', 'insurance', 'cards', 'securities', 'contact'] as const;
 
@@ -49,6 +50,7 @@ export async function POST(req: Request): Promise<Response> {
       consent_contact: b.consent_contact === true || product === 'contact',
       consent_share: b.consent_share === true,
       status: 'new',
+      mobile_verified: !!mobile && otpProofValid(b.otp_proof, mobile),
       utm: cleanUtm(b.utm),
       page: str(b.page, 200) || undefined,
       ip, user_agent: str(req.headers.get('user-agent'), 300),

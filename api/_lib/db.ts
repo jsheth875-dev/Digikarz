@@ -24,6 +24,7 @@ export type Lead = {
   partner?: string;
   partner_req_id?: string;
   partner_error?: string;
+  mobile_verified?: boolean;
   utm?: Record<string, string> | null;
   page?: string;
   ip?: string;
@@ -33,7 +34,7 @@ export type Lead = {
 // Columns we allow to be written. Keys are fixed here, so they are safe to put in SQL text.
 const COLUMNS = [
   'product', 'name', 'mobile', 'email', 'pincode', 'amount', 'business_name', 'pledge_type', 'topic', 'message',
-  'consent_contact', 'consent_share', 'status', 'partner', 'partner_req_id', 'partner_error', 'utm', 'page', 'ip', 'user_agent',
+  'consent_contact', 'consent_share', 'status', 'partner', 'partner_req_id', 'partner_error', 'mobile_verified', 'utm', 'page', 'ip', 'user_agent',
 ] as const;
 
 // One small pool per function instance; Neon's pooler (PgBouncer) handles many instances.
@@ -81,7 +82,25 @@ export async function recentCount(column: 'mobile' | 'ip', value: string, minute
   return r.rows[0].n;
 }
 
+/** OTP send / verify log, used only for rate limiting (table otp_events). */
+export async function logOtp(event: 'send' | 'verify_fail', mobile: string, ip: string): Promise<void> {
+  await db().query('insert into otp_events (event, mobile, ip) values ($1, $2, $3)', [event, mobile, ip]);
+}
+export async function recentOtp(event: 'send' | 'verify_fail', column: 'mobile' | 'ip', value: string, minutes: number): Promise<number> {
+  if (!value) return 0;
+  const r = await db().query<{ n: number }>(
+    `select count(*)::int as n from otp_events where event = $1 and ${column} = $2 and created_at > now() - make_interval(mins => $3)`,
+    [event, value, minutes],
+  );
+  return r.rows[0].n;
+}
+
 /** Used by /api/health to confirm the database is reachable. */
 export async function ping(): Promise<boolean> {
   try { await db().query('select 1'); return true; } catch { return false; }
+}
+
+/** Used by /api/health: true once db/schema.sql (with the OTP additions) has been run. */
+export async function otpTableReady(): Promise<boolean> {
+  try { const r = await db().query("select to_regclass('public.otp_events') is not null as ok"); return !!r.rows[0]?.ok; } catch { return false; }
 }

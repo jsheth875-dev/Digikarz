@@ -42,3 +42,16 @@ create or replace view leads_to_call as
   select created_at, product, name, mobile, email, amount, status
   from leads where status in ('new', 'partner_error', 'otp_sent') and product <> 'contact'
   order by created_at desc;
+
+-- Added for OTP on our own Apply page (safe to run again).
+alter table public.leads add column if not exists mobile_verified boolean not null default false;
+
+create table if not exists public.otp_events (
+  id         bigserial primary key,
+  created_at timestamptz not null default now(),
+  event      text not null,          -- send | verify_fail
+  mobile     text,
+  ip         text
+);
+create index if not exists otp_events_mobile_idx on public.otp_events (mobile, created_at desc);
+create index if not exists otp_events_ip_idx     on public.otp_events (ip, created_at desc);

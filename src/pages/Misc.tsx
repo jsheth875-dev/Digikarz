@@ -101,7 +101,7 @@ export function ContactPage() {
           <div><label className="label" htmlFor="ct-m">Message</label><textarea id="ct-m" rows={5} className="field" value={f.msg} onChange={(x) => setF({ ...f, msg: x.target.value })} aria-invalid={tried && e.msg} />{tried && e.msg && <p className="err">Please write at least 10 characters.</p>}</div>
           <p className="text-[13px] text-charcoal/55">Please don’t write your PAN, Aadhaar, card or bank account number here.</p>
           <div><Btn type="submit" disabled={busy}>{busy ? <Loader2 className="size-4 animate-spin" /> : 'Send message'}</Btn></div>
-          {sent && <Notice>{sent}</Notice>}
+          {sent && <Notice>{sent}{sent.startsWith('Thank you') ? '' : ' Your message has not been sent.'}</Notice>}
         </form>
       </div></section>
     </>

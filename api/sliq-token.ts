@@ -6,11 +6,14 @@
  *  3. ask SLiQ for an SDK token (server-side, secret stays here)
  *  4. store SLiQ's req_id on the lead (to match SLiQ's reports / payouts later)
  *  5. return only { token, reqId } to the browser
+ * If the customer already verified the OTP on our Apply page (otp_proof + sliq_token from /api/otp-verify),
+ * that SLiQ token is reused, so the SLiQ journey opens without a second OTP.
  */
 import { clientIp, cleanUtm, fail, isMobile, json, originAllowed, readJson, str } from './_lib/http.js';
 import { insertLead, recentCount, updateLead, type Lead } from './_lib/db.js';
 import { notifyTeam } from './_lib/notify.js';
-import { generateSliqToken } from './_lib/sliq.js';
+import { generateSliqToken, sliqTokenUsable } from './_lib/sliq.js';
+import { otpProofValid } from './_lib/otp.js';
 
 export async function POST(req: Request): Promise<Response> {
   if (!originAllowed(req)) return fail(403, 'Not allowed.');
@@ -24,6 +27,10 @@ export async function POST(req: Request): Promise<Response> {
   if (!isMobile(mobile)) return fail(400, 'Enter a valid 10-digit mobile number.');
   if (b.consent_contact !== true || b.consent_share !== true) return fail(400, 'Please tick both boxes to continue.');
 
+  const verified = otpProofValid(b.otp_proof, mobile);
+  const ownToken = str(b.sliq_token, 4000);
+  const reuse = verified && !!ownToken && sliqTokenUsable(ownToken, mobile);
+
   const ip = clientIp(req);
   let leadId = '';
   try {
@@ -35,14 +42,16 @@ export async function POST(req: Request): Promise<Response> {
       amount: Number(String(b.amount ?? '').replace(/\D/g, '')) || null,
       pledge_type: str(b.pledge_type, 40) || undefined,
       consent_contact: true, consent_share: true,
-      status: 'journey_starting', partner: 'sliq',
+      status: 'journey_starting', partner: 'sliq', mobile_verified: verified,
       utm: cleanUtm(b.utm), page: str(b.page, 200) || undefined,
       ip, user_agent: str(req.headers.get('user-agent'), 300),
     };
     leadId = await insertLead(lead);
 
     try {
-      const { token, reqId, otpRef } = await generateSliqToken(mobile);
+      const { token, reqId, otpRef } = reuse
+        ? { token: ownToken, reqId: str(b.sliq_req_id, 64), otpRef: '' }
+        : await generateSliqToken(mobile);
       const status = token ? 'journey_started' : 'otp_sent';
       await updateLead(leadId, { status, partner_req_id: reqId || undefined });
       await notifyTeam({ ...lead, status, partner_req_id: reqId || undefined }, leadId);
