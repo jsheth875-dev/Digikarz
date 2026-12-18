@@ -24119,34 +24119,12 @@ const YM = {
   ghost: "bg-white/70 text-navy ring-1 ring-navy/15 hover:ring-navy/40 backdrop-blur",
   light: "bg-ivory text-navy hover:bg-white"
 };
+// DIGIKARZ: buttons no longer follow the mouse (that effect made them shake)
 function JM({
   children: t,
   className: e = ""
 }) {
-  const n = j.useRef(null);
-  const s = Tn();
-  const r = ep(Tr(0), {
-    stiffness: 220,
-    damping: 16
-  });
-  const a = ep(Tr(0), {
-    stiffness: 220,
-    damping: 16
-  });
-  return <se.span ref={n} className={`inline-flex ${e}`} style={{
-    x: r,
-    y: a
-  }} onPointerMove={o => {
-    if (s || o.pointerType !== "mouse" || !n.current) {
-      return;
-    }
-    const l = n.current.getBoundingClientRect();
-    r.set((o.clientX - l.left - l.width / 2) * 0.25);
-    a.set((o.clientY - l.top - l.height / 2) * 0.35);
-  }} onPointerLeave={() => {
-    r.set(0);
-    a.set(0);
-  }}>{t}</se.span>;
+  return <span className={`inline-flex ${e}`}>{t}</span>;
 }
 function $e({
   to: t,
@@ -24604,7 +24582,7 @@ function _Component19() {
           } else if (h.offset.x > 60) {
             l(t - 1);
           }
-        }} className="relative grid min-h-[300px] cursor-grab items-center gap-5 p-6 active:cursor-grabbing sm:grid-cols-[1.1fr_1fr] md:p-8" aria-roledescription="slide" aria-label={`${t + 1} of ${wa.length}: ${d.kicker}`} key={d.id}><div><p className="text-[13px] font-bold text-gold">{d.kicker}</p><p className="mt-2 text-[clamp(21px,2vw,27px)] font-bold leading-tight text-white">{d.title}<br /><span className="text-[#FFB3B6]">{d.highlight}</span></p><span className="mt-4 inline-block -skew-x-12 bg-[#0062B1] px-3 py-1.5 text-[13px] font-semibold text-white"><span className="inline-block skew-x-12">{d.pill}</span></span><div className="mt-6"><J to={d.to} className="inline-flex min-h-12 items-center gap-1.5 whitespace-nowrap rounded-full bg-white px-6 text-[15px] font-bold text-navy shadow-[0_10px_24px_-10px_rgba(0,0,0,.5)] transition-transform hover:-translate-y-0.5">{d.cta}<Ts className="size-4" /></J></div></div><div className="mx-auto w-full max-w-[230px] select-none sm:max-w-none" draggable={false}>{d.art}</div></se.div></_Component0></div><div className="mt-4 flex items-center justify-center gap-1"><button onClick={() => l(t - 1)} className="mr-2 grid size-9 place-items-center rounded-full bg-white text-navy shadow-soft ring-1 ring-charcoal/10 hover:bg-ice" aria-label="Previous slide"><_Component17 className="size-4" /></button><div className="flex gap-1" role="tablist" aria-label="Choose slide">{wa.map((u, h) => <button role="tab" aria-selected={t === h} aria-label={`Show ${u.kicker}`} onClick={() => l(h)} className="grid h-8 min-w-8 place-items-center" key={u.id}><span className={`block h-2.5 rounded-full transition-all duration-300 ${t === h ? "w-7 bg-navy" : "w-2.5 bg-charcoal/25"}`} /></button>)}</div><button onClick={() => l(t + 1)} className="ml-2 grid size-9 place-items-center rounded-full bg-white text-navy shadow-soft ring-1 ring-charcoal/10 hover:bg-ice" aria-label="Next slide"><Ts className="size-4" /></button></div></div>;
+        }} className="relative grid min-h-[300px] cursor-grab items-center gap-5 p-6 active:cursor-grabbing sm:grid-cols-[1.1fr_1fr] md:p-8" aria-roledescription="slide" aria-label={`${t + 1} of ${wa.length}: ${d.kicker}`} key={d.id}><div><p className="text-[13px] font-bold text-gold">{d.kicker}</p><p className="mt-2 text-[clamp(21px,2vw,27px)] font-bold leading-tight text-white">{d.title}<br /><span className="text-[#FFB3B6]">{d.highlight}</span></p><span className="mt-4 inline-block -skew-x-12 bg-[#0062B1] px-3 py-1.5 text-[13px] font-semibold text-white"><span className="inline-block skew-x-12">{d.pill}</span></span><div className="mt-6"><J to={d.to} className="inline-flex min-h-12 items-center gap-1.5 whitespace-nowrap rounded-full bg-white px-6 text-[15px] font-bold text-navy shadow-[0_10px_24px_-10px_rgba(0,0,0,.5)] transition-shadow hover:shadow-lift">{d.cta}<Ts className="size-4" /></J></div></div><div className="mx-auto w-full max-w-[230px] select-none sm:max-w-none" draggable={false}>{d.art}</div></se.div></_Component0></div><div className="mt-4 flex items-center justify-center gap-1"><button onClick={() => l(t - 1)} className="mr-2 grid size-9 place-items-center rounded-full bg-white text-navy shadow-soft ring-1 ring-charcoal/10 hover:bg-ice" aria-label="Previous slide"><_Component17 className="size-4" /></button><div className="flex gap-1" role="tablist" aria-label="Choose slide">{wa.map((u, h) => <button role="tab" aria-selected={t === h} aria-label={`Show ${u.kicker}`} onClick={() => l(h)} className="grid h-8 min-w-8 place-items-center" key={u.id}><span className={`block h-2.5 rounded-full transition-all duration-300 ${t === h ? "w-7 bg-navy" : "w-2.5 bg-charcoal/25"}`} /></button>)}</div><button onClick={() => l(t + 1)} className="ml-2 grid size-9 place-items-center rounded-full bg-white text-navy shadow-soft ring-1 ring-charcoal/10 hover:bg-ice" aria-label="Next slide"><Ts className="size-4" /></button></div></div>;
 }
 const pI = [{
   to: "personal-loan",
