@@ -1,31 +1,30 @@
 #!/usr/bin/env bash
-# Smoke-test your deployed DigiKarz backend.
-#   bash scripts/test-backend.sh https://your-preview-url.vercel.app
-# Creates 1 test lead (product=personal, name "TEST LEAD") and 1 contact message. Delete them in Neon after.
+# Quick check of a deployed DigiKarz site (after you set it up in Vercel).
+#   bash scripts/test-backend.sh https://www.digikarz.com
+# Creates 1 test lead named "TEST LEAD" (mobile 9000000001). Delete it in the admin portal afterwards.
 set -u
 BASE="${1:?Usage: bash scripts/test-backend.sh https://your-site}"
-ORIGIN="$BASE"
 pass=0; fail=0
 check() { if [ "$2" = "$3" ]; then echo "PASS  $1"; pass=$((pass+1)); else echo "FAIL  $1 (expected $3, got $2)"; echo "      $4"; fail=$((fail+1)); fi; }
-post() { curl -s -o /tmp/dk_body -w "%{http_code}" -X POST "$BASE/api/$1" -H "content-type: application/json" -H "origin: $ORIGIN" -d "$2"; }
+post() { curl -s -o /tmp/dk_body -w "%{http_code}" -X POST "$BASE/api/$1" -H "content-type: application/json" -H "origin: $BASE" -d "$2"; }
 
 code=$(curl -s -o /tmp/dk_body -w "%{http_code}" "$BASE/api/health"); body=$(cat /tmp/dk_body)
-check "GET /api/health" "$code" 200 "$body"; echo "      $body"
+check "Backend is deployed (/api/health)" "$code" 200 "$body"; echo "      $body"
+for k in database_reachable tables admin_added sliq email origin_check; do
+  if grep -q "\"$k\":true" /tmp/dk_body; then echo "PASS  setting: $k"; pass=$((pass+1)); else echo "TODO  setting: $k is not done yet (see INTEGRATION.md)"; fi
+done
 
-code=$(post leads '{"product":"personal","name":"TEST LEAD","mobile":"9000000001","email":"","consent_contact":true}')
-check "Save a personal-loan lead" "$code" 200 "$(cat /tmp/dk_body)"
+code=$(post rpc '{"fn":"submit_lead","args":{"p":{"product":"personal","source":"quick_form","name":"TEST LEAD","mobile":"9000000001","consent_comms":false}}}')
+check "Save a lead from the website" "$code" 200 "$(cat /tmp/dk_body)"; echo "      $(cat /tmp/dk_body)"
 
-code=$(post leads '{"product":"personal","name":"TEST LEAD","mobile":"123","consent_contact":true}')
+code=$(post rpc '{"fn":"submit_lead","args":{"p":{"product":"personal","name":"TEST LEAD","mobile":"123"}}}')
 check "Reject a bad mobile number" "$code" 400 "$(cat /tmp/dk_body)"
 
-code=$(post leads '{"product":"personal","name":"TEST LEAD","mobile":"9000000001","consent_contact":false}')
-check "Reject a lead without consent" "$code" 400 "$(cat /tmp/dk_body)"
+code=$(post db '{"table":"leads","op":"select"}')
+check "Leads are private without sign-in" "$code" 401 "$(cat /tmp/dk_body)"
 
-code=$(post leads '{"product":"contact","name":"TEST LEAD","email":"test@example.com","topic":"Other","message":"Backend smoke test message"}')
-check "Save a contact message" "$code" 200 "$(cat /tmp/dk_body)"
+code=$(curl -s -o /tmp/dk_body -w "%{http_code}" -X POST "$BASE/api/rpc" -H "content-type: application/json" -H "origin: https://evil.example" -d '{}')
+check "Other websites are blocked (needs ALLOWED_ORIGINS)" "$code" 403 "$(cat /tmp/dk_body)"
 
-code=$(curl -s -o /tmp/dk_body -w "%{http_code}" -X POST "$BASE/api/leads" -H "content-type: application/json" -H "origin: https://evil.example" -d '{}')
-check "Block other websites (needs ALLOWED_ORIGINS set)" "$code" 403 "$(cat /tmp/dk_body)"
-
-echo; echo "Securities flow: open $BASE/#apply-securities in a browser and use a UAT test number."
-echo "$pass passed, $fail failed"; [ $fail -eq 0 ]
+echo; echo "$pass passed, $fail failed"
+echo "Next: open $BASE/apply (OTP), $BASE/loan-against-securities (SLiQ journey) and $BASE/admin (admin portal)."

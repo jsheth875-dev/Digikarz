@@ -1,23 +1,19 @@
-# DigiKarz — website (powered by Arham Money Advisory Services LLP)
+# DigiKarz (powered by Arham Money Advisory Services LLP)
 
-React 18 + TypeScript + Tailwind CSS v4 + Framer Motion + GSAP + Lucide.
+The DigiKarz website (the 11 December design), the admin portal and the partner portal, with a backend on
+Vercel and the database on Neon. Loans against investments open SLiQ's journey; SLiQ also sends the OTP.
 
     npm install
-    npm run dev      # local dev server
-    npm run build    # type-check + production build (dist/index.html, single file)
+    npm run build                                   # checks the backend code, builds dist/index.html
+    node --env-file=.env.local scripts/dev.mjs      # local test server on http://localhost:3000
 
-## Structure
-- `src/App.tsx` — routes and page transitions
-- `src/lib/router.tsx` — hash router (swap for react-router with real paths on your domain)
-- `src/lib/api.ts` — every backend call. All return "not connected" until wired to your LSP / lender APIs.
-- `src/lib/finance.ts` — EMI and indicative-eligibility maths
-- `src/data/content.ts` — cards, articles, FAQs (move to a CMS)
-- `src/components/` — Nav, Footer, hero, sections, EMI calculator, eligibility checker, 3D cards, rendered scenes
-- `src/pages/` — loan pages, card marketplace + detail, application journey, legal and support pages
+| Folder | What is in it |
+|---|---|
+| `site/app.jsx` | The whole website, admin portal and partner portal (recovered from the 11 December build; React and the other libraries are bundled in the same file). Search for `DIGIKARZ:` to find the places that talk to the new backend. |
+| `site/backend.js` | The browser side of the backend: sends every read / write to `/api`. |
+| `site/app.css`, `site/index.html` | Styles and page shell. Put logos or other files in `site/public/`. |
+| `api/` | Vercel functions (the backend). `api/_lib/` holds shared code and is not public. |
+| `db/schema.sql` | All database tables. Run it in Neon (safe to run again). |
+| `scripts/` | Build, local server, deployed-site check (`test-backend.sh`), SLiQ check (`test-sliq.mjs`). |
 
-## Before launch
-- Replace rendered scenes in `components/Art.tsx` with licensed photography (WebP/AVIF, `loading="lazy"`).
-- Fill every "to be added / to be confirmed" item: legal entity, LSP role, lending partners + RBI registration,
-  grievance officer, contact details, social links, verified card products.
-- Have legal/compliance review Privacy, Terms and Grievance pages.
-- Wire `lib/api.ts`; keep PAN/Aadhaar/documents out of browser storage.
+Setup and how everything works: **INTEGRATION.md**.

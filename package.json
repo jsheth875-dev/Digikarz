@@ -1,13 +1,10 @@
 {
   "name": "digikarz",
   "version": "1.0.0",
-  "description": "",
-  "main": "index.js",
+  "description": "DigiKarz website, admin portal and partner portal (Vercel + Neon + SLiQ)",
   "scripts": {
-    "test": "echo \"Error: no test specified\" && exit 1",
-    "dev": "vite",
-    "build": "tsc --noEmit && tsc -p tsconfig.api.json && vite build",
-    "preview": "vite preview",
+    "build": "tsc -p tsconfig.api.json && node scripts/build-site.mjs",
+    "build:site": "node scripts/build-site.mjs",
     "check:api": "tsc -p tsconfig.api.json",
     "test:sliq": "node scripts/test-sliq.mjs"
   },
@@ -15,26 +12,16 @@
   "author": "",
   "license": "ISC",
   "dependencies": {
-    "framer-motion": "^11.11.17",
-    "gsap": "^3.12.5",
-    "lucide-react": "^0.460.0",
     "nodemailer": "^6.10.1",
-    "pg": "^8.23.1",
-    "react": "^18.3.1",
-    "react-dom": "^18.3.1"
+    "pg": "^8.23.1"
   },
   "devDependencies": {
-    "@tailwindcss/vite": "4.1.11",
     "@types/node": "^20.19.43",
     "@types/nodemailer": "^6.4.24",
     "@types/pg": "^8.23.1",
-    "@types/react": "^18.3.12",
-    "@types/react-dom": "^18.3.1",
-    "@vitejs/plugin-react": "^4.3.4",
-    "tailwindcss": "4.1.11",
-    "typescript": "^5.6.3",
-    "vite": "^5.4.11",
-    "vite-plugin-singlefile": "^2.0.3"
+    "esbuild": "^0.24.2",
+    "typescript": "^5.6.3"
   },
-  "type": "module"
+  "type": "module",
+  "private": true
 }

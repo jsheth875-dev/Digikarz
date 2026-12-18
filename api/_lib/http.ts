@@ -34,10 +34,10 @@ export function clientIp(req: Request): string {
   return (req.headers.get('x-forwarded-for') || '').split(',')[0].trim() || req.headers.get('x-real-ip') || '';
 }
 
-export async function readJson(req: Request): Promise<Record<string, unknown> | null> {
+export async function readJson(req: Request, max = 20_000): Promise<Record<string, unknown> | null> {
   try {
     const text = await req.text();
-    if (text.length > 20_000) return null; // nobody needs a bigger form than this
+    if (text.length > max) return null; // nobody needs a bigger form than this
     const v = JSON.parse(text);
     return v && typeof v === 'object' && !Array.isArray(v) ? (v as Record<string, unknown>) : null;
   } catch {
