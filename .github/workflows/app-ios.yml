@@ -1,0 +1,58 @@
+# Builds the DigiKarz iPhone app on GitHub's Mac computers (you do not need a Mac).
+# Run it: GitHub → Actions → "iPhone app" → Run workflow.
+#  - Always:                         checks that the app builds (iPhone simulator build)
+#  - With the App Store secrets:     signs the app and uploads it to App Store Connect → TestFlight
+# Secrets (GitHub → Settings → Secrets and variables → Actions), see APP.md:
+#   APPLE_TEAM_ID, ASC_KEY_ID, ASC_ISSUER_ID, ASC_KEY_P8_BASE64
+name: iPhone app
+on:
+  workflow_dispatch:
+    inputs:
+      version:
+        description: Version shown in the App Store (for example 1.0.1)
+        default: 1.0.0
+  push:
+    branches: [main]
+    paths: ['ios/**', 'capacitor.config.json', 'app-shell/**', 'package.json', '.github/workflows/app-ios.yml']
+
+jobs:
+  build:
+    runs-on: macos-26
+    timeout-minutes: 45
+    env:
+      TEAM: ${{ secrets.APPLE_TEAM_ID }}
+      ASC_KEY: ${{ secrets.ASC_KEY_P8_BASE64 }}
+      VERSION: ${{ inputs.version || '1.0.0' }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with: { node-version: 24, cache: npm }
+      - run: npm ci
+      - run: npx cap sync ios
+
+      - name: Check build (simulator, no signing)
+        if: env.ASC_KEY == ''
+        run: |
+          xcodebuild -project ios/App/App.xcodeproj -scheme App -configuration Debug \
+            -sdk iphonesimulator -destination 'generic/platform=iOS Simulator' \
+            CODE_SIGNING_ALLOWED=NO build | tail -20
+
+      - name: Sign and upload to TestFlight
+        if: env.ASC_KEY != ''
+        env:
+          ASC_KEY_ID: ${{ secrets.ASC_KEY_ID }}
+          ASC_ISSUER_ID: ${{ secrets.ASC_ISSUER_ID }}
+        run: |
+          KEY="$RUNNER_TEMP/AuthKey.p8"
+          printf '%s' "$ASC_KEY" | base64 -d > "$KEY"
+          AUTH=(-allowProvisioningUpdates -authenticationKeyPath "$KEY" -authenticationKeyID "$ASC_KEY_ID" -authenticationKeyIssuerID "$ASC_ISSUER_ID")
+          sed "s/TEAM_ID_HERE/$TEAM/" ios/ExportOptions.plist > "$RUNNER_TEMP/ExportOptions.plist"
+          xcodebuild -project ios/App/App.xcodeproj -scheme App -configuration Release \
+            -destination 'generic/platform=iOS' -archivePath "$RUNNER_TEMP/App.xcarchive" \
+            DEVELOPMENT_TEAM="$TEAM" CODE_SIGN_STYLE=Automatic \
+            MARKETING_VERSION="$VERSION" CURRENT_PROJECT_VERSION="${{ github.run_number }}" \
+            "${AUTH[@]}" archive | tail -20
+          xcodebuild -exportArchive -archivePath "$RUNNER_TEMP/App.xcarchive" \
+            -exportOptionsPlist "$RUNNER_TEMP/ExportOptions.plist" -exportPath "$RUNNER_TEMP/out" "${AUTH[@]}" | tail -20
+          rm -f "$KEY"
+          echo "Uploaded build ${{ github.run_number }} (version $VERSION). It appears in App Store Connect → TestFlight in about 10-30 minutes."

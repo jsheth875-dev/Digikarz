@@ -1,6 +1,7 @@
 /**
  * POST /api/rpc  { fn, args }  — the website's public forms and the partner portal (replaces Supabase RPCs).
- * Public: submit_lead, track_lead, submit_grievance, track_grievance, submit_data_request, upload_link_info
+ * Public: submit_lead, track_lead, submit_grievance, track_grievance, submit_data_request, upload_link_info,
+ *         register_device, unregister_device (mobile app notifications)
  * Team:   create_upload_link, revoke_upload_links, erase_lead_personal_data
  * Partner portal: partner_me, partner_leads, partner_earnings, partner_submit_lead, partner_lead_docs
  */
@@ -155,6 +156,32 @@ async function call(fn: string, a: Record<string, any>, who: Who | null, ip: str
         return ticket;
       });
     }
+    /* ----- mobile app: notifications for the customer's applications ----- */
+    case 'register_device': {
+      // the app sends its push token with the applications made on this phone (ref + mobile, both needed)
+      const token = str(a.token, 400), platform = String(a.platform);
+      need(/^[\w:.-]{20,400}$/.test(token) && ['android', 'ios'].includes(platform), 'Invalid request.');
+      const list = (Array.isArray(a.refs) ? a.refs : []).slice(0, 10)
+        .map((r: any) => ({ ref: str(r?.ref, 20).toUpperCase(), mobile: str(r?.mobile, 10) }))
+        .filter((r: { ref: string; mobile: string }) => /^DK[A-Z0-9]{6}$/.test(r.ref) && isMobile(r.mobile));
+      if (!list.length) return 0;
+      if ((await recentOtp('device', 'ip', ip, 10)) >= 30) throw new RpcError('Too many requests. Please try again later.', 429);
+      await logOtp('device', list[0].mobile, ip);
+      let n = 0;
+      for (const r of list) {
+        const lead = (await db().query('select id from leads where ref = $1 and mobile = $2 and erased_at is null', [r.ref, r.mobile])).rows[0];
+        if (!lead) continue;
+        await db().query(`insert into app_devices (token, platform, lead_id) values ($1, $2, $3)
+          on conflict (token, lead_id) do update set platform = excluded.platform, last_error = null, updated_at = now()`, [token, platform, lead.id]);
+        n++;
+      }
+      return n;
+    }
+    case 'unregister_device': {
+      const token = str(a.token, 400);
+      if (/^[\w:.-]{20,400}$/.test(token)) await db().query('delete from app_devices where token = $1', [token]);
+      return true;
+    }
     case 'upload_link_info': {
       const token = str(a.p_token, 80);
       if (!/^[\w-]{20,80}$/.test(token)) return [];
@@ -195,6 +222,7 @@ async function call(fn: string, a: Record<string, any>, who: Who | null, ip: str
         const lead = await leadForStaff(ctx, who!, String(a.p_lead));
         await ctx.client.query(`delete from stored_files where path like $1`, [`${lead.id}/%`]);
         await ctx.client.query('delete from lead_documents where lead_id = $1', [lead.id]);
+        await ctx.client.query('delete from app_devices where lead_id = $1', [lead.id]);
         await ctx.client.query('update upload_links set revoked_at = coalesce(revoked_at, now()) where lead_id = $1', [lead.id]);
         await ctx.client.query(`update outbound_messages set status = 'skipped', body = '(erased)', to_mobile = null, to_email = null where lead_id = $1`, [lead.id]);
         await ctx.client.query(

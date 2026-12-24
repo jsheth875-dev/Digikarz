@@ -345,6 +345,20 @@ create table if not exists otp_events (
 create index if not exists otp_events_mobile_idx on otp_events (mobile, created_at desc);
 create index if not exists otp_events_ip_idx on otp_events (ip, created_at desc);
 
+-- Mobile app: phones that asked for notifications about an application (one row per phone and application)
+create table if not exists app_devices (
+  id          uuid primary key default gen_random_uuid(),
+  created_at  timestamptz not null default now(),
+  updated_at  timestamptz not null default now(),
+  token       text not null,
+  platform    text not null check (platform in ('android', 'ios')),
+  lead_id     uuid not null references leads (id) on delete cascade,
+  last_error  text,
+  extra       jsonb not null default '{}'::jsonb,
+  unique (token, lead_id)
+);
+create index if not exists app_devices_lead_idx on app_devices (lead_id);
+
 -- Copy leads saved by the earlier version of the site (table leads_v1, if it exists) into the new leads table, once.
 do $$
 begin

@@ -9,6 +9,7 @@ import type { Ctx } from './query.js';
 import type { Table } from './access.js';
 import { env } from './http.js';
 import { esc, sendMail, smtpReady, teamAlert, wrap } from './notify.js';
+import { pushToLead } from './push.js';
 
 type Row = Record<string, any>;
 const CLOSED = ['disbursed', 'rejected', 'not_interested'];
@@ -68,10 +69,32 @@ function message(lead: Row, status: string): string {
 }
 
 /** Queue (or email) a status update to the customer, if they agreed to updates and this status is switched on. */
+/** Short lock-screen text for the mobile app (no names or amounts). */
+function pushText(lead: Row, status: string): { title: string; body: string } {
+  const card = lead.product === 'card';
+  const t: Record<string, string> = {
+    new: 'We have received your application. Our team will call you soon.',
+    contacted: 'Our team has been in touch about your application.',
+    docs_pending: 'We need a few documents to move your application forward.',
+    sent_to_bank: `Your application has been sent to the ${card ? 'bank' : 'lender'} for review.`,
+    approved: card ? 'Good news! Your credit card request has been approved.' : 'Good news! Your loan has been sanctioned. Please read the Key Fact Statement before you accept.',
+    disbursed: card ? 'Your credit card has been issued.' : 'The lender has sent the money for your loan.',
+    rejected: `The ${card ? 'bank' : 'lender'} could not approve your application this time. Our team can tell you about other options.`,
+    not_interested: 'Your application has been closed as you asked.',
+  };
+  return { title: `Application ${lead.ref}`, body: t[status] || 'There is an update on your application.' };
+}
+
 export async function customerUpdate(ctx: Pick<Ctx, 'client' | 'actor'>, lead: Row, status: string) {
-  if (!lead.consent_comms || lead.erased_at) return;
+  if (lead.erased_at) return;
   const alerts = (await setting(ctx, 'customer_alerts'))?.statuses || DEFAULT_ALERTS;
   if (!alerts.includes(status)) return;
+  // mobile app: the customer switched notifications on in the app for this application, so that is their consent.
+  // 'new' is skipped: they are looking at the confirmation screen at that moment.
+  if (status !== 'new') {
+    await pushToLead(ctx.client, lead.id, { ...pushText(lead, status), url: `${siteUrl()}/track` }).catch((e) => console.error('push', e));
+  }
+  if (!lead.consent_comms) return;
   const body = message(lead, status);
   // an older update that was never sent is no longer useful
   await ctx.client.query(`update outbound_messages set status = 'skipped' where lead_id = $1 and status = 'pending'`, [lead.id]);

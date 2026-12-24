@@ -229,6 +229,10 @@ export function createBackend() {
     from: (table) => new Query(table),
     async rpc(fn, args = {}) {
       const r = await request('/api/rpc', { body: { fn, args } });
+      // the mobile app (site/native.js) listens for this to offer notifications for the application
+      if (r.ok && fn === 'submit_lead' && args.p && args.p.mobile) {
+        try { window.dispatchEvent(new CustomEvent('dk:lead', { detail: { ref: String(r.data.data), mobile: String(args.p.mobile) } })); } catch { /* old browser */ }
+      }
       return r.ok ? { data: r.data.data, error: null } : { data: null, error: r.error };
     },
     functions: {

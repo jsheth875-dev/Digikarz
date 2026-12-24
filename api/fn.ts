@@ -6,12 +6,46 @@
  *    reused, so the SLiQ journey opens without a second OTP.
  *  - UAT with SLIQ_OTP_BYPASS=true: token straight away. Production: SLiQ SMSes an OTP and returns otpRef;
  *    the SDK then asks the customer for that OTP.
+ * GET /api/fn?name=assetlinks | aasa  (served as /.well-known/assetlinks.json and
+ *   /.well-known/apple-app-site-association, see vercel.json): tell Android and iPhone that the DigiKarz
+ *   app may open www.digikarz.com links. Vercel settings: ANDROID_CERT_SHA256 (from Play Console →
+ *   App integrity → App signing; several allowed, comma-separated) and APPLE_TEAM_ID.
  * Answer: { configured, token, reqId, otpRef, sdkUrl }. sdkUrl = SLiQ's UAT or production las.js (SLIQ_SDK_URL overrides). configured=false means SLiQ is not set up: the site shows "we'll call you".
  */
 import { clientIp, env, fail, isMobile, json, originAllowed, readJson, str } from './_lib/http.js';
 import { one, q, recentOtp, logOtp } from './_lib/db.js';
 import { generateSliqToken, sliqTokenUsable } from './_lib/sliq.js';
 import { otpProofValid } from './_lib/otp.js';
+
+const APP_ID = 'com.digikarz.app';
+
+export async function GET(req: Request): Promise<Response> {
+  const name = new URL(req.url).searchParams.get('name');
+  const cache = { 'cache-control': 'public, max-age=3600' };
+  if (name === 'assetlinks') {
+    const prints = env('ANDROID_CERT_SHA256', false).split(/[\s,]+/).map((x) => x.trim().toUpperCase()).filter((x) => /^([0-9A-F]{2}:){31}[0-9A-F]{2}$/.test(x));
+    if (!prints.length) return fail(404, 'App links are not set up yet (ANDROID_CERT_SHA256).');
+    return json([{ relation: ['delegate_permission/common.handle_all_urls'], target: { namespace: 'android_app', package_name: APP_ID, sha256_cert_fingerprints: prints } }], 200, cache);
+  }
+  if (name === 'aasa') {
+    const team = env('APPLE_TEAM_ID', false).trim().toUpperCase();
+    if (!/^[A-Z0-9]{10}$/.test(team)) return fail(404, 'Universal links are not set up yet (APPLE_TEAM_ID).');
+    return json({
+      applinks: {
+        details: [{
+          appIDs: [`${team}.${APP_ID}`],
+          components: [
+            { '/': '/admin*', exclude: true, comment: 'team portal stays in the browser' },
+            { '/': '/api/*', exclude: true },
+            { '/': '/*', comment: 'every other page opens in the app' },
+          ],
+        }],
+      },
+      webcredentials: { apps: [`${team}.${APP_ID}`] },
+    }, 200, cache);
+  }
+  return fail(404, 'Unknown function.');
+}
 
 const sliqReady = () => ['SLIQ_TOKEN_URL', 'SLIQ_CLIENT_ID', 'SLIQ_CLIENT_SECRET', 'SLIQ_SOURCE_CODE'].every((k) => !!env(k, false));
 

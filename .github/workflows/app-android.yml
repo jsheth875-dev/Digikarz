@@ -1,0 +1,64 @@
+# Builds the DigiKarz Android app on GitHub (no Android Studio needed).
+# Run it: GitHub → Actions → "Android app" → Run workflow. Download the files from the run's "Artifacts".
+#  - Always:                    app-debug.apk (install on a phone to test)
+#  - With the signing secrets:  app-release.aab (upload to Google Play) and app-release.apk
+# Secrets (GitHub → Settings → Secrets and variables → Actions), see APP.md:
+#   ANDROID_KEYSTORE_BASE64, ANDROID_KEYSTORE_PASSWORD, ANDROID_KEY_ALIAS, ANDROID_KEY_PASSWORD, GOOGLE_SERVICES_JSON (optional)
+name: Android app
+on:
+  workflow_dispatch:
+    inputs:
+      version:
+        description: Version shown in the store (for example 1.0.1)
+        default: 1.0.0
+  push:
+    branches: [main]
+    paths: ['android/**', 'capacitor.config.json', 'app-shell/**', 'package.json', '.github/workflows/app-android.yml']
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    env:
+      KEYSTORE_B64: ${{ secrets.ANDROID_KEYSTORE_BASE64 }}
+      GOOGLE_SERVICES_JSON: ${{ secrets.GOOGLE_SERVICES_JSON }}
+      DK_VERSION_CODE: ${{ github.run_number }}
+      DK_VERSION_NAME: ${{ inputs.version || '1.0.0' }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with: { node-version: 24, cache: npm }
+      - uses: actions/setup-java@v4
+        with: { distribution: temurin, java-version: 21 }
+      - run: npm ci
+      - run: npx cap sync android
+
+      - name: Firebase settings (push notifications)
+        if: env.GOOGLE_SERVICES_JSON != ''
+        run: printf '%s' "$GOOGLE_SERVICES_JSON" > android/app/google-services.json
+
+      - name: Debug build (for testing)
+        working-directory: android
+        run: ./gradlew --no-daemon assembleDebug
+
+      - name: Release build (for Google Play)
+        if: env.KEYSTORE_B64 != ''
+        working-directory: android
+        env:
+          DK_KEYSTORE_PASSWORD: ${{ secrets.ANDROID_KEYSTORE_PASSWORD }}
+          DK_KEY_ALIAS: ${{ secrets.ANDROID_KEY_ALIAS }}
+          DK_KEY_PASSWORD: ${{ secrets.ANDROID_KEY_PASSWORD }}
+        run: |
+          printf '%s' "$KEYSTORE_B64" | base64 -d > "$RUNNER_TEMP/upload.jks"
+          export DK_KEYSTORE_FILE="$RUNNER_TEMP/upload.jks"
+          ./gradlew --no-daemon bundleRelease assembleRelease
+          rm -f "$RUNNER_TEMP/upload.jks"
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: digikarz-android-${{ env.DK_VERSION_NAME }}-${{ github.run_number }}
+          path: |
+            android/app/build/outputs/apk/debug/app-debug.apk
+            android/app/build/outputs/apk/release/app-release.apk
+            android/app/build/outputs/bundle/release/app-release.aab
+          if-no-files-found: warn

@@ -24,6 +24,9 @@ const types = { '.html': 'text/html; charset=utf-8', '.js': 'text/javascript', '
 
 createServer(async (req, res) => {
   const url = new URL(req.url, `http://localhost:${PORT}`);
+  // same rewrites as vercel.json
+  const wellKnown = { '/.well-known/assetlinks.json': 'assetlinks', '/.well-known/apple-app-site-association': 'aasa' }[url.pathname];
+  if (wellKnown) { url.pathname = '/api/fn'; url.search = `?name=${wellKnown}`; }
   try {
     if (url.pathname.startsWith('/api/')) {
       const h = handlers[url.pathname.slice(5)];

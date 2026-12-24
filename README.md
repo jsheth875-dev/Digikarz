@@ -17,3 +17,13 @@ Vercel and the database on Neon. Loans against investments open SLiQ's journey; 
 | `scripts/` | Build, local server, deployed-site check (`test-backend.sh`), SLiQ check (`test-sliq.mjs`). |
 
 Setup and how everything works: **INTEGRATION.md**.
+
+## Mobile app (Android and iPhone)
+
+The `android/` and `ios/` folders are the DigiKarz app, built with Capacitor. The app opens the live
+website (www.digikarz.com) inside a native shell and adds notifications, fingerprint/Face ID lock,
+app links and an offline screen (`site/native.js`). Website changes reach the app straight away;
+only changes in `android/`, `ios/` or `capacitor.config.json` need a new store release.
+
+Build it on GitHub (Actions → "Android app" / "iPhone app"), no Mac needed. Full steps for the
+Play Store and App Store: **[APP.md](APP.md)**.

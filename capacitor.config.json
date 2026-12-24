@@ -1,0 +1,42 @@
+{
+  "appId": "com.digikarz.app",
+  "appName": "DigiKarz",
+  "webDir": "app-shell",
+  "server": {
+    "url": "https://www.digikarz.com/",
+    "errorPath": "offline.html",
+    "allowNavigation": [
+      "digikarz.com",
+      "www.digikarz.com",
+      "*.sliqfin.com",
+      "*.valuenable.in",
+      "gateway.smallcase.com",
+      "*.smallcase.com",
+      "www.gstatic.com",
+      "fonts.gstatic.com",
+      "fonts.googleapis.com"
+    ]
+  },
+  "appendUserAgent": "DigiKarzApp/1.0",
+  "backgroundColor": "#FFFFFF",
+  "android": {
+    "allowMixedContent": false,
+    "webContentsDebuggingEnabled": false
+  },
+  "ios": {
+    "contentInset": "never",
+    "limitsNavigationsToAppBoundDomains": false
+  },
+  "plugins": {
+    "SplashScreen": {
+      "launchShowDuration": 3000,
+      "launchAutoHide": false,
+      "backgroundColor": "#FFFFFF",
+      "showSpinner": false,
+      "androidScaleType": "CENTER_INSIDE"
+    },
+    "PushNotifications": {
+      "presentationOptions": ["badge", "sound", "alert"]
+    }
+  }
+}

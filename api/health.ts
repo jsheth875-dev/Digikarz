@@ -4,6 +4,7 @@
  */
 import { json } from './_lib/http.js';
 import { one, ping, schemaReady } from './_lib/db.js';
+import { pushReady } from './_lib/push.js';
 
 const has = (k: string) => Boolean((process.env[k] || '').trim());
 
@@ -25,6 +26,13 @@ export async function GET(): Promise<Response> {
       team_alerts: has('LEAD_EMAIL_TO'),
       origin_check: has('ALLOWED_ORIGINS'),
       site_url: has('SITE_URL'),
+    },
+    app: {
+      android_links: has('ANDROID_CERT_SHA256'),
+      ios_links: has('APPLE_TEAM_ID'),
+      push_android: pushReady().android,
+      push_ios: pushReady().ios,
+      devices_table: schema ? Boolean((await one<{ ok: boolean }>("select to_regclass('public.app_devices') is not null as ok").catch(() => null))?.ok) : false,
     },
   });
 }

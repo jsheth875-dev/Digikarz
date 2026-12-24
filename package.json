@@ -6,16 +6,31 @@
     "build": "tsc -p tsconfig.api.json && node scripts/build-site.mjs",
     "build:site": "node scripts/build-site.mjs",
     "check:api": "tsc -p tsconfig.api.json",
-    "test:sliq": "node scripts/test-sliq.mjs"
+    "test:sliq": "node scripts/test-sliq.mjs",
+    "app:sync": "cap sync",
+    "app:android": "cap sync android && cap open android",
+    "app:ios": "cap sync ios && cap open ios",
+    "app:icons": "capacitor-assets generate --android --ios --iconBackgroundColor '#004C8F' --iconBackgroundColorDark '#004C8F' --splashBackgroundColor '#FFFFFF' --splashBackgroundColorDark '#0B1F3F'"
   },
   "keywords": [],
   "author": "",
   "license": "ISC",
   "dependencies": {
+    "@aparajita/capacitor-biometric-auth": "^11.0.0",
+    "@capacitor/android": "^9.2.1",
+    "@capacitor/app": "^9.0.3",
+    "@capacitor/core": "^9.2.1",
+    "@capacitor/ios": "^9.2.1",
+    "@capacitor/network": "^9.0.3",
+    "@capacitor/push-notifications": "^9.0.3",
+    "@capacitor/splash-screen": "^9.0.3",
+    "@capacitor/status-bar": "^9.0.3",
     "nodemailer": "^6.10.1",
     "pg": "^8.23.1"
   },
   "devDependencies": {
+    "@capacitor/assets": "^4.0.0",
+    "@capacitor/cli": "^9.2.1",
     "@types/node": "^20.19.43",
     "@types/nodemailer": "^6.4.24",
     "@types/pg": "^8.23.1",
